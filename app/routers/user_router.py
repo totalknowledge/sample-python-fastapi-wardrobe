@@ -16,20 +16,20 @@ def read_users(user_service: UserService = Depends(get_user_service)):
     return user_service.get_all_users()
 
 @router.get("/users/{user_id}", response_model=User, status_code=status.HTTP_200_OK)
-def read_user(user_id: int, user_service: UserService = Depends(get_user_service)):
+def read_user(user_id: str, user_service: UserService = Depends(get_user_service)):
     user = user_service.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 
 @router.put("/users/{user_id}", response_model=User, status_code=status.HTTP_200_OK)
-def update_user(user_id: int, user_update: UserUpdate, user_service: UserService = Depends(get_user_service)):
+def update_user(user_id: str, user_update: UserUpdate, user_service: UserService = Depends(get_user_service)):
     updated_user = user_service.update_user(user_id, user_update)
     if updated_user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return updated_user
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(user_id: int, user_service: UserService = Depends(get_user_service)):
+def delete_user(user_id: str, user_service: UserService = Depends(get_user_service)):
     user_service.delete_user(user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,54 +1,55 @@
 from typing import List, Optional
-from sqlmodel import Session
+from wardrobe_client import WardrobeClient
 from models.user import User, UserCreate, UserUpdate
-from database import engine, create_db_and_tables
-from fastapi import HTTPException
+from database import get_client
+
+USER_DRAWER = "user"
+
 
 # Replace with actual hash if used in production
 def hash_password(password: str) -> str:
     return "hashed_" + password
 
+
 class UserService:
-    def __init__(self):
-        create_db_and_tables()
+    def __init__(self, client: Optional[WardrobeClient] = None):
+        self.client = client if client is not None else get_client()
 
     def create_user(self, user_data: UserCreate) -> User:
-        hashed_password = hash_password(user_data.password)
-        new_user = User(**user_data.dict(), hashed_password=hashed_password)
-        with Session(engine) as session:
-            session.add(new_user)
-            session.commit()
-            session.refresh(new_user)
-        return new_user
+        payload = user_data.dict(exclude={"password"})
+        payload["hashed_password"] = hash_password(user_data.password)
+        payload["is_active"] = True
+        result = self.client.upsert(payload, USER_DRAWER)
+        pointer = result["Pointers"][0]
+        record = self.client.read(pointer)["Record"]
+        return User(**record)
 
     def get_all_users(self) -> List[User]:
-        with Session(engine) as session:
-            return session.query(User).all()
+        result = self.client.read(USER_DRAWER)
+        return [User(**record) for record in result["Records"]]
 
-    def get_user_by_id(self, user_id: int) -> Optional[User]:
-        with Session(engine) as session:
-            user = session.get(User, user_id)
-            if not user:
-                raise HTTPException(status_code=404, detail="User not found")
-            return user
-        
-    def update_user(self, user_id: int, user_update: UserUpdate) -> User:
-        with Session(engine) as session:
-            user = session.get(User, user_id)
-            if not user:
-                raise HTTPException(status_code=404, detail="User not found")
-            if hasattr(user_update, 'password') and user_update.password is not None:
-                user.hashed_password = hash_password(user_update.password)
-                delattr(user_update, 'password')
-            for var, value in user_update.dict(exclude_unset=True).items():
-                setattr(user, var, value if value is not None else getattr(user, var))
-            session.commit()
-            session.refresh(user)
-            return user
+    def get_user_by_id(self, user_id: str) -> Optional[User]:
+        record = self.client.read(f"@{USER_DRAWER}:{user_id}")["Record"]
+        if record is None:
+            return None
+        return User(**record)
 
-    def delete_user(self, user_id: int) -> bool:
-        with Session(engine) as session:
-            user = session.get(User, user_id)
-            if user:
-                session.delete(user)
-                session.commit()
+    def update_user(self, user_id: str, user_update: UserUpdate) -> Optional[User]:
+        pointer = f"@{USER_DRAWER}:{user_id}"
+        existing = self.client.read(pointer)["Record"]
+        if existing is None:
+            return None
+        updates = user_update.dict(exclude_unset=True)
+        password = updates.pop("password", None)
+        if password is not None:
+            existing["hashed_password"] = hash_password(password)
+        for field, value in updates.items():
+            if value is not None:
+                existing[field] = value
+        self.client.upsert(existing, pointer)
+        updated = self.client.read(pointer)["Record"]
+        return User(**updated)
+
+    def delete_user(self, user_id: str) -> bool:
+        result = self.client.delete(f"@{USER_DRAWER}:{user_id}")
+        return result["deleted"] > 0

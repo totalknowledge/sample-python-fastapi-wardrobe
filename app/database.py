@@ -1,9 +1,26 @@
-from sqlmodel import SQLModel, create_engine, Session
+import os
+from typing import Optional
+from wardrobe_client import WardrobeClient
 
-# Replace with actual database if used in production
-DATABASE_URL = "sqlite:///./data/api.db"
+# Local embedded path by default; set to wardrobe://host:24842 or wardrobe+unix:///path.sock for remote access
+WARDROBE_TARGET = os.getenv("WARDROBE_TARGET", "./data/wardrobe")
+WARDROBE_PROFILE = os.getenv("WARDROBE_PROFILE")
 
-engine = create_engine(DATABASE_URL)
+_client: Optional[WardrobeClient] = None
 
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
+
+def get_client() -> WardrobeClient:
+    global _client
+    if _client is None:
+        if WARDROBE_PROFILE:
+            _client = WardrobeClient.open(WARDROBE_TARGET, profile=WARDROBE_PROFILE)
+        else:
+            _client = WardrobeClient.open(WARDROBE_TARGET)
+    return _client
+
+
+def close_client() -> None:
+    global _client
+    if _client is not None:
+        _client.close()
+        _client = None

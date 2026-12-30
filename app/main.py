@@ -1,8 +1,13 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from database import close_client
 from routers.user_router import router as user_router
 
 app = FastAPI()
+
+@app.on_event("shutdown")
+def shutdown_event():
+    close_client()
 
 @app.get("/", response_class=JSONResponse)
 async def read_root(request: Request):
