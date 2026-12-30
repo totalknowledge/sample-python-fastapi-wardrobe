@@ -10,28 +10,57 @@ This application provides a RESTful API for user management, utilizing FastAPI w
 
 ## Configuration
 
-- `WARDROBE_TARGET`: Local embedded directory path or remote URI (default: `./data/wardrobe`). Remote targets support `wardrobe://host:24842` (mTLS TCP) and `wardrobe+unix:///path.sock` (Unix socket).
+- `WARDROBE_TARGET`: Local embedded directory path or remote URI. Defaults to `./data/wardrobe` (resolved relative to `app/`, i.e. `app/data/wardrobe/`, which is gitignored) when unset or empty. Remote targets support `wardrobe://host:24842` (mTLS TCP) and `wardrobe+unix:///path.sock` (Unix socket).
 - `WARDROBE_PROFILE`: Optional path to a `profile.toml` client certificate profile for remote TCP connections. Do not set for local paths or Unix sockets.
 
-## Installation
+## Quick Start
 
-Install the required dependencies using pip:
+Modern Linux distributions block global `pip install` with `error: externally-managed-environment` (PEP 668). Install dependencies inside a virtual environment (`.venv` is already gitignored).
 
-``` pip install -r requirements.txt ```
+### Linux / macOS
 
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+./start_service.sh
+```
 
-## Starting the API
+Or run without activating the virtual environment:
 
-Launch the API server with the following command:
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cd app && ../.venv/bin/uvicorn main:app --reload
+```
 
-``` ./start_service.sh ```
+### Windows (Command Prompt)
 
-or on Windows
+```bat
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+start_service.bat
+```
 
-``` start_service.bat ```
+### Windows (Git Bash)
 
+```sh
+python -m venv .venv
+source .venv/Scripts/activate
+pip install -r requirements.txt
+./start_service.sh
+```
 
-The `--reload` option is recommended during development for automatic reloading on code changes but can be removed for production.
+### Connecting to a Remote Wardrobe Server
+
+```sh
+WARDROBE_TARGET="wardrobe://127.0.0.1:24842" \
+WARDROBE_PROFILE="./profiles/adminuser/profile.toml" \
+./start_service.sh
+```
+
+The `--reload` option is recommended during development for automatic reloading on code changes and can be removed for production.
 
 ## Accessing API Documentation
 

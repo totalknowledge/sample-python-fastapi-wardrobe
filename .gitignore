@@ -162,3 +162,7 @@ cython_debug/
 # Local agent instructions and skills
 .agents/
 AGENTS.md
+
+# Local Wardrobe storage data
+app/data/wardrobe/
+data/wardrobe/
